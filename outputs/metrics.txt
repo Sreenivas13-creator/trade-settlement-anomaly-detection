@@ -1,0 +1,13 @@
+Trade Settlement Anomaly Detection - Model Metrics
+====================================================
+Test set size: 150
+True anomaly rate in test set: 6.00%
+
+Precision: 1.0000
+Recall: 0.8889
+F1 Score: 0.9412
+ROC-AUC: 1.0000
+
+Confusion Matrix (rows=true, cols=predicted; 0=normal, 1=anomaly):
+[[141   0]
+ [  1   8]]
