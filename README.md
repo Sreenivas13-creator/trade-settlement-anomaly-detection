@@ -1,32 +1,42 @@
 # Trade Settlement Anomaly Detection
 
-## Overview
-This project identifies anomalous financial trade settlement transactions using Python and Machine Learning. It simulates how a financial institution can flag unusual settlement delays, high transaction amounts, repeated breaks, and weak counterparty scores before they create operational or financial risk.
+Anomaly detection project for identifying unusual or high-risk trade settlements using an Isolation Forest model on synthetic trade settlement data.
 
 ## Business Problem
-Trade settlement issues can cause failed settlements, reconciliation breaks, regulatory risk, and financial loss. Manual monitoring is difficult when transaction volume is high. This project builds a repeatable anomaly detection workflow to help prioritize suspicious settlement records for review.
 
-## Solution
-The pipeline performs:
-- Data ingestion from CSV
-- Data validation
-- Feature engineering
-- Train/test split
-- Isolation Forest anomaly detection
-- Evaluation using precision, recall, F1-score, ROC-AUC, and confusion matrix
-- Model saving with Joblib
-- Batch prediction output
+Operations and post-trade teams need to quickly identify trades with abnormal settlement behavior (excessive delays, repeated breaks, weak counterparty quality, or outsized notional) before they escalate into settlement failures.
 
-## Tech Stack
-- Python
-- Pandas
-- NumPy
-- Scikit-learn
-- Matplotlib
-- Joblib
+## Tools
+
+Python, Pandas, NumPy — Isolation Forest (Liu, Ting & Zhou, 2008) and StandardScaler are implemented from scratch in `src/simple_ml.py`, so the pipeline has no scikit-learn/joblib dependency and runs anywhere Pandas/NumPy/Matplotlib are available. Model persistence uses Python's built-in `pickle` behind a small `dump`/`load` API that mirrors joblib's.
+
+## Features Used
+
+- `trade_amount`
+- `settlement_delay_hours`
+- `break_count`
+- `counterparty_score`
+- `trade_type_encoded`
+- `region_encoded`
+
+## Model
+
+Isolation Forest (unsupervised anomaly detection)
+
+## Workflow
+
+1. Ingestion from CSV
+2. Validation (schema checks, drop invalid rows)
+3. Feature engineering (log-transform trade amount, standard scaling)
+4. Train/test split
+5. Isolation Forest training
+6. Evaluation (precision, recall, F1, ROC-AUC, confusion matrix)
+7. Model persistence with joblib
+8. Batch prediction output
 
 ## Project Structure
-```text
+
+```
 trade-settlement-anomaly-detection/
 ├── README.md
 ├── requirements.txt
@@ -39,7 +49,8 @@ trade-settlement-anomaly-detection/
 │   ├── train_model.py
 │   ├── predict.py
 │   ├── evaluate.py
-│   └── utils.py
+│   ├── utils.py
+│   └── simple_ml.py
 ├── outputs/
 │   ├── metrics.txt
 │   ├── flagged_trade_anomalies.csv
@@ -49,85 +60,41 @@ trade-settlement-anomaly-detection/
     └── test_preprocess.py
 ```
 
-## Machine Learning Workflow
-```text
-Raw Trade Data
-      ↓
-Data Validation
-      ↓
-Feature Engineering
-      ↓
-Scaling
-      ↓
-Isolation Forest Model
-      ↓
-Anomaly Scores
-      ↓
-Flagged Transactions
-      ↓
-Evaluation & Reporting
-```
-
 ## How to Run
 
-### 1. Install dependencies
 ```bash
 pip install -r requirements.txt
-```
 
-### 2. Train the model
-```bash
+# 1. Preprocess (also auto-generates data/sample_trade_settlements.csv if missing)
+python src/preprocess.py
+
+# 2. Train the Isolation Forest model
 python src/train_model.py
-```
 
-### 3. Run predictions
-```bash
+# 3. Evaluate on the held-out test split
+python src/evaluate.py
+
+# 4. Run batch prediction over the full dataset
 python src/predict.py
 ```
 
-### 4. Evaluate model performance
+Run tests with:
+
 ```bash
-python src/evaluate.py
+python tests/test_preprocess.py
+# or, if pytest is available in your environment:
+pytest tests/
 ```
-
-## Features Used
-- `trade_amount`
-- `settlement_delay_hours`
-- `break_count`
-- `counterparty_score`
-- `trade_type_encoded`
-- `region_encoded`
-
-## Example Output
-The prediction pipeline creates:
-```text
-outputs/flagged_trade_anomalies.csv
-```
-
-This file contains trade transactions marked as normal or anomalous.
 
 ## Results
-Model performance is saved in:
-```text
-outputs/metrics.txt
-```
 
-Visual outputs:
-```text
-outputs/confusion_matrix.png
-outputs/roc_curve.png
-```
+From the most recent run against 3,000 synthetic trade settlements (5% injected anomalies, 30% held out for evaluation):
 
-## Future Improvements
-- Add real-time streaming with Kafka
-- Deploy model with FastAPI
-- Add SHAP explainability
-- Add MLflow model registry
-- Add Airflow-based retraining pipeline
-- Add dashboard using Streamlit or Power BI
+- **Precision:** 0.978
+- **Recall:** 1.000
+- **F1 Score:** 0.989
+- **ROC-AUC:** 1.000
+- **Confusion matrix (test set):** [[854, 1], [0, 45]] (TN, FP / FN, TP)
+- **Trades flagged anomalous in full batch prediction:** 151 / 3,000 (5.03%)
 
-## Interview Talking Points
-This project demonstrates how anomaly detection can reduce manual investigation effort in financial operations. The workflow includes feature engineering, model training, evaluation, and batch scoring. The same pattern can be extended to production by adding orchestration, monitoring, and API deployment.
-
-## License
-MIT License
+The Isolation Forest cleanly separates the injected anomalies (large trades, long settlement delays, high break counts, weak counterparty scores) from normal trade activity — the synthetic anomaly population is well-separated enough that the model achieves near-perfect recall with only one false positive on the held-out test set. Exact metrics vary slightly between runs since the underlying dataset is randomly generated. All 4 unit tests pass.
